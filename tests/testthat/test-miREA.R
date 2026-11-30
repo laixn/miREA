@@ -45,15 +45,62 @@ test_that("miREA() records the DE thresholds used to build input_data in its par
     expect_equal(result$parameter$DE_threshold$DElogFCCutoff, 2)
 })
 
-test_that("miREA() requires a background when none is supplied", {
+test_that("miREA() auto-derives a default background from input_data when none is supplied", {
     input_data <- suppressWarnings(cached_getAllInputData(
         methods = "TG_ORA", pathway = toy_pathway, mir_DEdata = toy_mir_DEdata,
         gene_DEdata = toy_gene_DEdata, background_MGI = background_MGI
     ))
+    expect_message(
+        result <- miREA(methods = "TG_ORA", input_data = input_data, background = NULL, pvalueCutoff = 1),
+        "auto-derived"
+    )
+    expect_s3_class(result$result$TG_ORA, "data.frame")
+    expect_gt(nrow(result$result$TG_ORA), 0)
+})
+
+test_that("miREA_derive_default_background() uses the pathway-derived universe, not background_MGI's", {
+    # Regression guard: the auto-derived TG/MiR background is deliberately the
+    # gene/miRNA universe of the *requested pathways* (matching the existing
+    # vignette/@examples convention), which is materially narrower than (and
+    # gives different ORA results from) background_MGI's full gene/miRNA
+    # universe -- see the background-universe comparison in the review
+    # response for BiocContributions#244. If this ever silently changes to
+    # the background_MGI-derived universe, this test should fail.
+    input_data <- suppressWarnings(cached_getAllInputData(
+        methods = c("TG_ORA", "MiR_ORA"), pathway = toy_pathway,
+        mir_DEdata = toy_mir_DEdata, gene_DEdata = toy_gene_DEdata,
+        background_MGI = background_MGI
+    ))
+    tg_default <- miREA:::miREA_derive_default_background("TG", input_data)
+    mir_default <- miREA:::miREA_derive_default_background("MiR", input_data)
+
+    expect_equal(sort(tg_default), sort(unique(input_data$pathway$TG$gene)))
+    expect_equal(sort(mir_default), sort(unique(input_data$pathway$MiR$miRNA)))
+    expect_false(isTRUE(all.equal(sort(tg_default), sort(unique(background_MGI$gene)))))
+})
+
+test_that("miREA() errors if background cannot be auto-derived and was not supplied", {
+    input_data <- suppressWarnings(cached_getAllInputData(
+        methods = "TG_ORA", pathway = toy_pathway, mir_DEdata = toy_mir_DEdata,
+        gene_DEdata = toy_gene_DEdata, background_MGI = background_MGI
+    ))
+    input_data$pathway$TG <- data.frame(pathway = character(0)) # no "gene" column to derive from
     expect_error(
         miREA(methods = "TG_ORA", input_data = input_data, background = NULL),
-        "background must be supplied"
+        "could not be auto-derived"
     )
+})
+
+test_that("miREA() lets an explicit background override the auto-derived default", {
+    input_data <- suppressWarnings(cached_getAllInputData(
+        methods = "TG_ORA", pathway = toy_pathway, mir_DEdata = toy_mir_DEdata,
+        gene_DEdata = toy_gene_DEdata, background_MGI = background_MGI
+    ))
+    result <- miREA(
+        methods = "TG_ORA", input_data = input_data,
+        background = list(TG = unique(toy_pathway$gene)), pvalueCutoff = 1
+    )
+    expect_s3_class(result$result$TG_ORA, "data.frame")
 })
 
 test_that("miREA() validates input_data structure", {
@@ -151,6 +198,44 @@ test_that("miREA() validates pvalueType and ncores", {
         "Use unparallel computing"
     )
     expect_true("TG_ORA" %in% res$valid_methods)
+})
+
+test_that("miREA() notes that pvalueType$Edge does not apply to Edge_Score2D/Edge_Network", {
+    input_data <- cached_getAllInputData(
+        methods = "Edge_Score2D", pathway = toy_pathway,
+        mir_DEdata = toy_mir_DEdata, gene_DEdata = toy_gene_DEdata,
+        background_MGI = background_MGI, GGI_source = "Reactome",
+        gene_mat = toy_gene_mat, mir_mat = toy_mir_mat, scoreFun = "rank"
+    )
+    background <- list(Edge = unique(paste0(background_MGI$miRNA, ":", background_MGI$gene)))
+
+    expect_message(
+        miREA(
+            methods = "Edge_Score2D", input_data = input_data, background = background,
+            pvalueType = list(TG = "std", MiR = "std", Edge = "pos"),
+            iter = 5, ncores = 1, pvalueCutoff = 1
+        ),
+        "does not apply to Edge_Score2D"
+    )
+})
+
+test_that("miREA() does not warn about pvalueType$Edge when Edge_Topology is also requested", {
+    input_data <- cached_getAllInputData(
+        methods = "Edge_Topology", pathway = toy_pathway,
+        mir_DEdata = toy_mir_DEdata, gene_DEdata = toy_gene_DEdata,
+        background_MGI = background_MGI, GGI_source = "Reactome",
+        gene_mat = toy_gene_mat, mir_mat = toy_mir_mat, scoreFun = "rank"
+    )
+    background <- list(Edge = unique(paste0(background_MGI$miRNA, ":", background_MGI$gene)))
+
+    expect_no_message(
+        miREA(
+            methods = "Edge_Topology", input_data = input_data, background = background,
+            pvalueType = list(TG = "std", MiR = "std", Edge = "neg"),
+            minSize = 2, maxSize = 5000, iter = 5, ncores = 1, pvalueCutoff = 1
+        ),
+        message = "does not apply"
+    )
 })
 
 test_that("miREA() accepts a plain character vector background for a single target", {

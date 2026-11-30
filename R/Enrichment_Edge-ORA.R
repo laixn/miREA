@@ -63,9 +63,11 @@ Edge_ORA <- function(DEMGI, background = NULL, pathway, pAdjMethod = "BH", pvalu
     if (is.null(background)) {
         stop(
             "background must be supplied: a character vector of MGIs in '[miRNA]:[gene]' ",
-            "format. miREA does not ship a bundled default background; see the package ",
-            "vignette for how to build one from background_MGI, or download the full ",
-            "background used in the miREA manuscript from its Zenodo deposit."
+            "format. This is not auto-derived here (that requires input_data; see ",
+            "miREA()'s automatic background derivation, or the package vignette's ",
+            "\"building a custom background\" section), e.g. ",
+            "unique(paste0(background_MGI$miRNA, ':', background_MGI$gene)), or download ",
+            "the full background used in the miREA manuscript from its Zenodo deposit."
         )
     }
 

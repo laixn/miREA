@@ -46,8 +46,17 @@
 #'                    the target (TG, MiR, or Edge).
 #'                    If methods contains only one target, it could also be a
 #'                    character vector.
-#'                    Required. miREA does not ship a bundled default
-#'                    background, so background = NULL raises an error.
+#'                    If NULL, or a list missing some targets, a per-target
+#'                    default is auto-derived from `input_data` where
+#'                    possible (`TG`/`MiR` from the gene/miRNA universe of
+#'                    the requested pathways, `Edge` from the bundled
+#'                    `background_MGI`); a `message()` is emitted whenever
+#'                    this happens, since the auto-derived universe is only
+#'                    a convenience default and can materially affect ORA
+#'                    results. If `input_data` does not carry the required
+#'                    field for a target (e.g. a hand-built `input_data`
+#'                    without `background_MGI`), that target still requires
+#'                    an explicit `background` and raises an error.
 #' @param minSize The minimum pathway set sizes allowed for analysis, filtering
 #'        out pathways with number of members less than the minSize threshold.
 #' @param maxSize The maximum pathway set sizes allowed for analysis, filtering
@@ -60,8 +69,16 @@
 #' enrichment).
 #' The "std" is used when interested in both positive and negative scores, which
 #' is the same as the original GSEA algorithm.
-#' Only used in Score-based method (Edge_Score2D, Edge_Topology, TG_Score,
-#' MiR_Score).
+#' Only meaningful for methods whose test statistic can be directionally
+#' signed: `Edge_Topology`, `TG_Score`, `MiR_Score` (and `Edge_Score1D`, which
+#' delegates `pvalueType` straight to [clusterProfiler::GSEA()]'s
+#' `scoreType`). `Edge_Score2D` and `Edge_Network` use an inherently
+#' unsigned/non-negative test statistic (a Euclidean distance from the
+#' biologically-expected correlation/ratio corner, and a non-negative random
+#' walk with restart propagation score, respectively) that only has one
+#' biologically meaningful direction -- equivalent to `"pos"` -- so
+#' `pvalueType$Edge` does not apply to them and is ignored whenever only
+#' these two methods are requested.
 #' @param pAdjMethod The method used for multiple testing correction to adjust
 #'        p-values and control the false discovery rate.
 #'        Use default_pAdjMethod to find all possible values.
@@ -138,8 +155,8 @@ miREA <- function(methods, input_data, background = NULL,
     methods <- miREA_validate_methods(methods)
     targets <- unique(vapply(strsplit(methods, "_"), `[`, character(1), 1))
     miREA_validate_input_data(input_data, methods, targets)
-    background <- miREA_validate_background(background, targets)
-    miREA_validate_pvalueType(pvalueType, targets)
+    background <- miREA_validate_background(background, targets, input_data)
+    miREA_validate_pvalueType(pvalueType, targets, methods)
     ncores <- miREA_validate_ncores(ncores, methods)
 
     message("Start Enrichment analysis...")
@@ -233,38 +250,95 @@ miREA_validate_input_data <- function(input_data, methods, targets) {
 }
 
 #' @noRd
-miREA_validate_background <- function(background, targets) {
-    if (!is.null(background)) {
-        if (!is.list(background)) {
-            if (length(targets) > 1) {
-                stop("You have selected methods contain multiple targets, please specify background for all the targets.")
-            }
-            background <- setNames(list(background), targets)
-        } else if (any(!targets %in% names(background))) {
+# Derives a convenience default background for `target`, if input_data
+# carries the field it can be built from (see vignettes/miREA.Rmd's
+# documented "building a custom background" pattern, which this mirrors):
+#   TG   <- unique(input_data$pathway$TG$gene)
+#   MiR  <- unique(input_data$pathway$MiR$miRNA)
+#   Edge <- unique(paste0(input_data$background_MGI$miRNA, ":", input_data$background_MGI$gene))
+# Returns NULL if input_data does not carry the required field, so the
+# caller can fall back to requiring an explicit background.
+miREA_derive_default_background <- function(target, input_data) {
+    if (identical(target, "TG")) {
+        if (!is.null(input_data$pathway) && "TG" %in% names(input_data$pathway)) {
+            return(unique(input_data$pathway$TG$gene))
+        }
+    } else if (identical(target, "MiR")) {
+        if (!is.null(input_data$pathway) && "MiR" %in% names(input_data$pathway)) {
+            return(unique(input_data$pathway$MiR$miRNA))
+        }
+    } else if (identical(target, "Edge")) {
+        if (!is.null(input_data$background_MGI)) {
+            return(unique(paste0(
+                input_data$background_MGI$miRNA, ":", input_data$background_MGI$gene
+            )))
+        }
+    }
+    NULL
+}
+
+#' @noRd
+miREA_validate_background <- function(background, targets, input_data) {
+    if (!is.null(background) && !is.list(background)) {
+        if (length(targets) > 1) {
+            stop("You have selected methods contain multiple targets, please specify background for all the targets.")
+        }
+        background <- setNames(list(background), targets)
+    }
+    if (is.null(background)) background <- list()
+
+    for (target in targets) {
+        if (!is.null(background[[target]])) next
+        derived <- miREA_derive_default_background(target, input_data)
+        if (is.null(derived)) {
             stop(
-                "The following background targets are missing in background: ",
-                paste(targets[!targets %in% names(background)], collapse = ", ")
+                "background could not be auto-derived for '", target, "' (input_data is ",
+                "missing the required field) and was not supplied explicitly. Provide ",
+                "background$", target, " directly, e.g. unique(paste0(background_MGI$miRNA, ",
+                "':', background_MGI$gene)) for Edge, or the gene/miRNA universe you intend ",
+                "to test against for TG/MiR."
             )
         }
-    } else {
-        stop(
-            "background must be supplied for the selected methods. miREA does not ship ",
-            "a bundled default background; see the package vignette for how to build ",
-            "one (e.g. from background_MGI for Edge_ methods, or miRBaseConverter::",
-            "getAllMiRNAs() for MiR_ methods), or download the full background used in ",
-            "the miREA manuscript from its Zenodo deposit."
+        message(
+            "No background supplied for '", target, "'; auto-derived from ",
+            "input_data$pathway/$background_MGI (see ?miREA_validate_background). This is ",
+            "a convenience default that can materially affect ORA results (e.g. the gene/",
+            "miRNA universe size directly changes hypergeometric test significance) -- ",
+            "supply `background` explicitly for a curated/published-grade universe."
         )
+        background[[target]] <- derived
     }
     background
 }
 
 #' @noRd
-miREA_validate_pvalueType <- function(pvalueType, targets) {
+miREA_validate_pvalueType <- function(pvalueType, targets, methods) {
     missing_pvalueType <- targets[!targets %in% names(pvalueType)]
     if (length(missing_pvalueType) > 0) {
         stop(
             "The following method targets are missing in pvalueType: ",
             paste(missing_pvalueType, collapse = ", ")
+        )
+    }
+    # Edge_Score2D/Edge_Network use an inherently unsigned/non-negative test
+    # statistic with only one biologically meaningful direction (equivalent
+    # to "pos"), so pvalueType$Edge has no effect on them specifically (see
+    # ?miREA's pvalueType docs). This is not an error; just make it visible
+    # rather than silently doing nothing.
+    unsigned_edge_methods <- intersect(methods, c("Edge_Score2D", "Edge_Network"))
+    if ("Edge" %in% targets && length(unsigned_edge_methods) > 0) {
+        signed_edge_methods <- intersect(methods, c("Edge_Topology", "Edge_Score1D"))
+        extra <- if (length(signed_edge_methods) > 0) {
+            paste0(" (it still applies to ", paste(signed_edge_methods, collapse = " / "), ")")
+        } else {
+            ""
+        }
+        message(
+            "Note: pvalueType$Edge does not apply to ",
+            paste(unsigned_edge_methods, collapse = " / "),
+            " -- they use an inherently unsigned/non-negative test statistic ",
+            "with only one biologically meaningful direction, so the supplied ",
+            "value is ignored for these methods", extra, "."
         )
     }
     invisible(NULL)

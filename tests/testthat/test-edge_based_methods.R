@@ -57,6 +57,31 @@ test_that("Edge_Topology returns enrichment results for the signal pathway", {
     expect_true(nrow(res) > 0)
 })
 
+test_that("Edge_Topology's p_empirical matches p_value's one-/two-sided convention", {
+    input_data <- cached_getAllInputData(
+        methods = "Edge_Topology", pathway = toy_pathway,
+        mir_DEdata = toy_mir_DEdata, gene_DEdata = toy_gene_DEdata,
+        background_MGI = background_MGI, GGI_source = "Reactome",
+        gene_mat = toy_gene_mat, mir_mat = toy_mir_mat, scoreFun = "rank"
+    )
+    background <- unique(paste0(background_MGI$miRNA, ":", background_MGI$gene))
+
+    for (type in c("pos", "neg", "std")) {
+        res <- Edge_Topology(
+            MGI = input_data$data$Edge_Topology, background = background,
+            pathway = input_data$pathway$Edge, pathway_GGI = input_data$pathway_GGI,
+            dict_MGI = input_data$dict_MGI, pvalueType = type,
+            minSize = 2, maxSize = 5000, iter = 20, seed = 1, pvalueCutoff = 1
+        )
+        expected <- if (type == "std") {
+            pmin(1, 2 * (res$nMoreExtreme + 1) / (res$nPerm + 1))
+        } else {
+            (res$nMoreExtreme + 1) / (res$nPerm + 1)
+        }
+        expect_equal(res$p_empirical, expected, info = paste("pvalueType =", type))
+    }
+})
+
 test_that("Edge_Network returns enrichment results for the signal pathway", {
     input_data <- cached_getAllInputData(
         methods = "Edge_Network", pathway = toy_pathway,

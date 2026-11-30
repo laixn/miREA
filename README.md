@@ -85,13 +85,32 @@ types and pathway sets used in the miREA manuscript have been deposited at
 This package is distributed under the Artistic License 2.0. At runtime it
 can retrieve molecular interaction data from [Omnipath](https://omnipathdb.org/)
 (via `OmnipathR`) and/or bundle a [Reactome](https://reactome.org/) Functional
-Interaction network snapshot. These are not the same thing as the package's
-own license, as summarized below.
+Interaction network snapshot, and it bundles a `background_MGI` snapshot
+derived from a published journal article. These are not the same thing as
+the package's own license, as summarized below.
 
 * **Reactome**: Reactome's data is licensed
   [CC0](https://reactome.org/license) (public domain dedication), so the
-  bundled `background_GGI_Reactome` snapshot has no usage restrictions, not
-  even attribution.
+  bundled `background_GGI_Reactome` snapshot (the 2025-04-14 Functional
+  Interaction network release) has no usage restrictions, not even
+  attribution.
+* **`background_MGI` / Hua et al. (2023)**: `background_MGI` is derived from
+  Supplementary Table S2 of Hua, X., Li, Y., Pentaparthi, S.R., et al.
+  (2023), "Landscape of MicroRNA Regulatory Network Architecture and
+  Functional Rerouting in Cancer," *Cancer Research*, 83, 59-73
+  (doi:10.1158/0008-5472.CAN-20-0371), published under the
+  [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)
+  license (Attribution-NonCommercial-NoDerivatives). No separate license is
+  stated for the supplementary data table itself. We disclose a genuine
+  uncertainty here: `background_MGI` is a *derivative* of that table
+  (deduplicated to distinct miRNA-gene pairs and harmonized to current HGNC
+  gene symbols; see `inst/scripts/build_background_MGI.R`), and the "ND"
+  (NoDerivatives) clause of the source license may not permit redistributing
+  a derivative work, even for non-commercial research use such as this
+  package. We have not resolved this question ourselves and welcome guidance
+  from the Bioconductor core team or the article's authors; in the meantime,
+  treat the bundled `background_MGI` as intended for non-commercial research
+  reproduction only.
 * **Omnipath**: Omnipath aggregates interactions from many underlying
   databases, each carrying its own license, some of which restrict
   commercial use. `getAllInputData(..., GGI_source = "Omnipath")` fetches

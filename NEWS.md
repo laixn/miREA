@@ -1,3 +1,39 @@
+# miREA 0.99.6
+
+* Added `inst/scripts/` documenting how the bundled `background_GGI_Reactome`,
+  `background_MGI`, and `toy_*` data objects were obtained and prepared, per
+  Bioconductor's data-provenance requirement. `background_GGI_Reactome` is
+  the 2025-04-14 Reactome Functional Interaction network release (CC0);
+  `background_MGI` is built from Supplementary Table S2 of Hua et al.
+  (2023, Cancer Res, doi:10.1158/0008-5472.CAN-20-0371). Documented, and
+  disclosed in README.md, a genuine open question about whether bundling
+  `background_MGI` as a derivative of that CC BY-NC-ND 4.0-licensed table
+  is covered by its "NoDerivatives" clause.
+* Fixed `Edge_Topology()`'s `p_empirical` for `pvalueType = "std"`: the
+  empirical permutation count (`nMoreExtreme`) was one-sided
+  (`min(n_up, n_down)`) while the analytic `p_value` was correctly doubled
+  for the two-sided case, so the two reported p-value columns were on
+  inconsistent scales. `p_empirical` is now
+  `min(1, 2 * (nMoreExtreme + 1) / (nPerm + 1))` for `"std"`, matching
+  `p_value`'s two-sided convention. `"pos"`/`"neg"` results are unchanged.
+* Clarified that `pvalueType` does not apply to `Edge_Score2D`/
+  `Edge_Network`: both use an inherently unsigned/non-negative test
+  statistic with only one biologically meaningful direction (equivalent to
+  `"pos"`), not a bug but previously undocumented and silently ignored by
+  `miREA()`'s dispatch. `miREA()` now emits an informational `message()`
+  when a non-applicable `pvalueType$Edge` is supplied for these methods.
+* `miREA()` now auto-derives a convenience default `background` per target
+  from `input_data` when not supplied (`TG`/`MiR` from the gene/miRNA
+  universe of the requested pathways, `Edge` from the bundled
+  `background_MGI`), replacing the previous unconditional "background must
+  be supplied" error. A `message()` is emitted whenever this happens, since
+  the derived universe is only a convenience default that can materially
+  change ORA results; if `input_data` lacks the required field, the
+  previous explicit-error behavior is preserved (with updated wording).
+  `Edge_ORA()`/`Edge_Score2D()` (which lack `input_data` and so cannot
+  auto-derive) keep their explicit-background requirement, with wording
+  updated to match.
+
 # miREA 0.99.5
 
 * Fixed a broken `@examples` block in `plotHeatmapSankey()`: a multi-line

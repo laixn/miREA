@@ -63,8 +63,17 @@ MiR_ method, MGIs for Edge_ method).
             the target (TG, MiR, or Edge).
             If methods contains only one target, it could also be a
             character vector.
-            Required. miREA does not ship a bundled default
-            background, so background = NULL raises an error.}
+            If NULL, or a list missing some targets, a per-target
+            default is auto-derived from `input_data` where
+            possible (`TG`/`MiR` from the gene/miRNA universe of
+            the requested pathways, `Edge` from the bundled
+            `background_MGI`); a `message()` is emitted whenever
+            this happens, since the auto-derived universe is only
+            a convenience default and can materially affect ORA
+            results. If `input_data` does not carry the required
+            field for a target (e.g. a hand-built `input_data`
+            without `background_MGI`), that target still requires
+            an explicit `background` and raises an error.}
 
 \item{minSize}{The minimum pathway set sizes allowed for analysis, filtering
 out pathways with number of members less than the minSize threshold.}
@@ -80,8 +89,16 @@ The "pos" and "neg" score types are intended to be used for one-tailed tests
 enrichment).
 The "std" is used when interested in both positive and negative scores, which
 is the same as the original GSEA algorithm.
-Only used in Score-based method (Edge_Score2D, Edge_Topology, TG_Score,
-MiR_Score).}
+Only meaningful for methods whose test statistic can be directionally
+signed: `Edge_Topology`, `TG_Score`, `MiR_Score` (and `Edge_Score1D`, which
+delegates `pvalueType` straight to [clusterProfiler::GSEA()]'s
+`scoreType`). `Edge_Score2D` and `Edge_Network` use an inherently
+unsigned/non-negative test statistic (a Euclidean distance from the
+biologically-expected correlation/ratio corner, and a non-negative random
+walk with restart propagation score, respectively) that only has one
+biologically meaningful direction -- equivalent to `"pos"` -- so
+`pvalueType$Edge` does not apply to them and is ignored whenever only
+these two methods are requested.}
 
 \item{pAdjMethod}{The method used for multiple testing correction to adjust
 p-values and control the false discovery rate.

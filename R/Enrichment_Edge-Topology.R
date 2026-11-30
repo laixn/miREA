@@ -58,10 +58,13 @@
 #' @return A dataframe containing the enrichment result for Edge-Topology,
 #'        including `nPerm` (the actual number of permutations run for that
 #'        pathway, see `iter`), `nMoreExtreme` (the number of those
-#'        permutations at least as extreme as the observed score), `p_value`
-#'        (a normal-approximation p-value from the permutation null
-#'        distribution), and `p_empirical` (the empirical permutation
-#'        p-value, `(nMoreExtreme + 1) / (nPerm + 1)`).
+#'        permutations at least as extreme as the observed score, one-sided
+#'        even when `pvalueType == "std"`), `p_value` (a normal-approximation
+#'        p-value from the permutation null distribution, two-sided when
+#'        `pvalueType == "std"`), and `p_empirical` (the empirical
+#'        permutation p-value, `(nMoreExtreme + 1) / (nPerm + 1)` for `"pos"`
+#'        / `"neg"`, or `min(1, 2 * (nMoreExtreme + 1) / (nPerm + 1))` for
+#'        `"std"`, so that it matches `p_value`'s one-/two-sided convention).
 #' @examples
 #' data(toy_pathway)
 #' data(toy_mir_DEdata)
@@ -408,7 +411,15 @@ Edge_Topology_single <- function(MGI, PW, PW_GGI, dict_MGI, pvalueType, iter, se
         PW_leading_edge <- PW_dt[order(score)][seq_len(n_top)][, paste0(from, ":", to)]
     }
 
-    p_empirical <- (nMoreExtreme + 1) / (nPerm + 1)
+    # nMoreExtreme is a one-sided count even when pvalueType == "std" (it is
+    # min(n_up, n_down), used as-is for the early-stop heuristic above); the
+    # empirical p-value must double it for "std" to match the two-sided
+    # normal-approximation p_value computed above (2 * pnorm(-abs(z))).
+    p_empirical <- switch(pvalueType,
+        "pos" = ,
+        "neg" = (nMoreExtreme + 1) / (nPerm + 1),
+        "std" = min(1, 2 * (nMoreExtreme + 1) / (nPerm + 1))
+    )
 
     result <- data.frame(
         pathway = PW_name,

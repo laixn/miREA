@@ -90,10 +90,13 @@ the caller's global random state.}
 A dataframe containing the enrichment result for Edge-Topology,
        including `nPerm` (the actual number of permutations run for that
        pathway, see `iter`), `nMoreExtreme` (the number of those
-       permutations at least as extreme as the observed score), `p_value`
-       (a normal-approximation p-value from the permutation null
-       distribution), and `p_empirical` (the empirical permutation
-       p-value, `(nMoreExtreme + 1) / (nPerm + 1)`).
+       permutations at least as extreme as the observed score, one-sided
+       even when `pvalueType == "std"`), `p_value` (a normal-approximation
+       p-value from the permutation null distribution, two-sided when
+       `pvalueType == "std"`), and `p_empirical` (the empirical
+       permutation p-value, `(nMoreExtreme + 1) / (nPerm + 1)` for `"pos"`
+       / `"neg"`, or `min(1, 2 * (nMoreExtreme + 1) / (nPerm + 1))` for
+       `"std"`, so that it matches `p_value`'s one-/two-sided convention).
 }
 \description{
 Perform miRNA-gene interaction (MGI) network enrichment analysis, based on

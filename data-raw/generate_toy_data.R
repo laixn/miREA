@@ -23,7 +23,7 @@
 ##  - no DESeq2 re-run needed at all (much faster, and not dependent on access
 ##    to the raw per-base-pair TCGA count files any more).
 ##
-## toy_pathway.rda/background_MGI.rda/background_GGI.rda are NOT regenerated here
+## toy_pathway.rda/background_MGI.rda/background_GGI_Reactome.rda are NOT regenerated here
 ## (unchanged; toy_pathway is an independently-curated, fixed set of 10 Reactome
 ## pathways, and background_MGI/GGI are shipped in full, undownsampled form).
 

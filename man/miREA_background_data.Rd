@@ -19,20 +19,30 @@
 }
 \source{
 \describe{
-  \item{background_MGI}{The most comprehensive MGI dataset available in
-    the literature, built from 251,888,701 putative MGIs derived from
-    miRNA target prediction algorithms, filtered using Argonaute (AGO)
-    CLIP-seq data
-    to retain experimentally supported interactions, with miRNA and gene
-    names unified via miRBase and HGNC gene symbols v115 (09/2025). See
-    Hua, X., Li, Y., Pentaparthi, S.R., et al. (2023). Landscape of
-    MicroRNA Regulatory Network Architecture and Functional Rerouting in
-    Cancer. Cancer Res, 83, 59-73.}
+  \item{background_MGI}{Deduplicated to distinct miRNA-gene pairs from
+    Supplementary Table S2 of Hua, X., Li, Y., Pentaparthi, S.R., et al.
+    (2023). Landscape of MicroRNA Regulatory Network Architecture and
+    Functional Rerouting in Cancer. Cancer Res, 83, 59-73.
+    doi:10.1158/0008-5472.CAN-20-0371 (251,888,701 putative site-level
+    MGIs derived from TargetScan/RNA22/RNAhybrid predictions, filtered
+    using Argonaute (AGO) CLIP-seq data to retain experimentally
+    supported interactions), with miRNA and gene names unified via
+    miRBase and HGNC gene symbols v115 (09/2025). See
+    `inst/scripts/build_background_MGI.R` for the download link and
+    reproduction steps. The source article is published under
+    CC BY-NC-ND 4.0; no separate license is stated for the supplementary
+    data table, and because this object is a derivative of that table,
+    there is a genuine open question about whether redistributing it
+    under this package is covered by the article's "NoDerivatives"
+    clause -- see the "Third-party data licensing" section of the
+    package README.}
   \item{background_GGI_Reactome}{Reconstructed from the Reactome
     Functional Interaction network's predefined gene-gene interactions,
     with undirected/mixed-sign edges expanded into directed pairs, then
     harmonized to current HGNC gene symbols. This is a frozen snapshot
-    of a specific dated Reactome FI release; [getAllInputData()]'s
+    of the 2025-04-14 Reactome FI network release
+    (`FIsInGene_04142025_with_annotations.txt`, see
+    `inst/scripts/build_background_GGI.R`); [getAllInputData()]'s
     `GGI_source = "Reactome"` option loads this exact snapshot (there is
     no separate live-fetch path for Reactome, unlike Omnipath).
     Reactome's data is licensed CC0 (public domain dedication), so this
