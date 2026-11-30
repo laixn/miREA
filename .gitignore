@@ -16,3 +16,5 @@ vignettes/auto/
 Rplots.pdf
 omnipathr-log/
 /figure/
+inst/scripts/GDCdata/
+inst/scripts/MANIFEST.txt

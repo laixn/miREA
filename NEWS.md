@@ -41,6 +41,33 @@
   `inst/scripts/build_toy_data.R`, parameterized on a `cancer_data_dir`
   obtainable from either the public `miREA_paper` GitHub repository or the
   manuscript's Zenodo deposit, instead of a local, non-reproducible path.
+  `inst/scripts/build_toy_data.R` additionally gained
+  `download_blca_counts()`/`run_blca_deseq2()` (download BLCA gene/miRNA
+  counts from the GDC portal and run the tumor-vs-normal DESeq2 analysis
+  that `build_toy_data()` subsamples from), and a new
+  `inst/scripts/build_toy_pathway.R` reconstructs `toy_pathway` from a
+  freshly downloaded Reactome pathway gene set, matched by Reactome stable
+  ID. Together these make the whole `toy_*` pipeline independently
+  reproducible from public sources without relying on `miREA_paper`/Zenodo.
+  Added `inst/scripts/gene_name_harmonization.R` with the actual
+  `check_gene_names()` helper used to build `background_MGI` and
+  `background_GGI_Reactome` (biomaRt/Ensembl-based symbol mapping; corrects
+  earlier, inaccurate documentation that described this step as
+  HGNChelper-based), and wired `build_background_MGI.R`/
+  `build_background_GGI_Reactome.R` to actually call it via new
+  `harmonize_background_MGI()`/`harmonize_background_GGI()` wrappers
+  instead of only describing the step in prose. Verified by actually
+  re-running the scripts against live sources: the Reactome FI network and
+  Hua et al. Supplementary Table S2 downloads both reproduce the bundled
+  data's gene/pair sets at ~92-99% overlap (the rest attributable to the
+  live Ensembl/biomaRt symbol map, not the scripts themselves); this also
+  caught two real bugs, now fixed -- the hardcoded PMC download URL for
+  Supplementary Table S2 now serves a bot-protection challenge page instead
+  of the file (replaced with the AACR Figshare deposit's direct API
+  download link), and the raw table's miRNA names (`hsa-mir-...`) were
+  missing the mature-arm capitalization (`hsa-miR-...`) used throughout the
+  bundled `background_MGI` (precise, uncapitalized pair matches were 0.6%
+  before this fix, 91.5% after).
 * `miREA()` now auto-derives a convenience default `background` per target
   from `input_data` when not supplied (`TG`/`MiR` from the gene/miRNA
   universe of the requested pathways, `Edge` from the bundled
@@ -51,7 +78,12 @@
   previous explicit-error behavior is preserved (with updated wording).
   `Edge_ORA()`/`Edge_Score2D()` (which lack `input_data` and so cannot
   auto-derive) keep their explicit-background requirement, with wording
-  updated to match.
+  updated to match. Updated the main vignette and all nine per-method
+  vignettes to match: the main vignette's Step 2 no longer describes
+  `background` as required, and each per-method vignette's "Run through
+  `miREA()`" example no longer passes an unnecessary `background` argument
+  (and, for the four methods with no `background` parameter of their own,
+  no longer discusses one at all).
 
 # miREA 0.99.5
 

@@ -1,74 +1,157 @@
-## Documents how the bundled toy_* example datasets were derived, and
-## reproduces the subsampling step (Step 4 below) that produces
-## toy_gene_mat/toy_gene_DEdata/toy_mir_mat/toy_mir_DEdata from the
-## manuscript's own deposited BLCA differential-expression/expression data.
+## Documents how the four bundled TCGA-derived toy_* example datasets were
+## derived, and provides an independently reproducible construction path
+## from public resources (TCGA GDC). This package is distributed separately
+## from the manuscript's own analysis code and results; exactly reproducing
+## the manuscript's frozen numbers is the job of the Zenodo deposit
+## (10.5281/zenodo.18803209) and the `miREA_paper` GitHub repository, not of
+## this script -- this script documents a valid, independent way to build
+## equivalent example data from the same public sources.
+## (toy_pathway is built separately; see build_toy_pathway.R.)
 ##
-## Authoritative source for the full pipeline (including the parts not
-## reproduced here): https://github.com/laixn/miREA_paper
-##   - data/raw_data/cancer_data/{DEG,DEmiR,paired}/BLCA_*.csv holds the
-##     processed BLCA differential-expression and paired-sample expression
-##     data that Step 4 subsamples from -- the same deposit toy_pathway's 10
-##     Reactome pathways were themselves selected from (see R/data.R; the
-##     enrichment run under data/input_data/{hallmark,Reactome}/
-##     BLCA_*_input_data.RData shares this same underlying DE/expression data
-##     regardless of which pathway database was tested downstream).
-##   - data/raw_data/pathway/Reactome/ holds the processed Reactome pathway
-##     gene sets (v94, 2,766 pathways, updated 09/2025; see R/data.R) that
-##     toy_pathway's 10 pathways are selected from.
+## Pipeline (BLCA cohort, all public, non-dbGaP-restricted TCGA GDC data):
+##   1. download_blca_counts(): download BLCA gene and miRNA raw read counts
+##      from the GDC data portal via TCGAbiolinks (tumor and solid-tissue-
+##      normal samples only).
+##   2. run_blca_deseq2(): differential expression (DESeq2, tumor vs normal)
+##      for genes and miRNAs separately, plus the tumor-only paired count
+##      matrices, written in the same directory layout build_toy_data()
+##      below reads from.
+##   3. build_toy_data(): subsample the above to the genes/miRNAs actually
+##      used by toy_pathway (unchanged from before).
+## Requires (not declared in DESCRIPTION; only needed to run this script,
+## see inst/scripts/README.md): TCGAbiolinks, SummarizedExperiment,
+## DESeq2, miRBaseConverter, data.table.
 ##
-## Pipeline summary (BLCA cohort, all steps use public TCGA GDC data):
-##   1. Download BLCA miRNA-seq and RNA-seq (gene expression) raw counts from
-##      the GDC data portal (https://portal.gdc.cancer.gov/), open-tier
-##      access, no controlled-access authorization required.
-##   2. Run differential expression (DESeq2) separately for genes and
-##      miRNAs between tumor and normal samples, producing
-##      BLCA_DEG.csv/BLCA_DEmiR.csv (log2FC, stat, padj).
-##   3. Restrict candidate miRNA-gene pairs to those present in
-##      background_MGI (see build_background_MGI.R), compute Spearman
-##      correlation between each miRNA/gene pair's paired tumor-sample
-##      expression, producing the paired BLCA_data.csv.
-##   4. toy_gene_mat/toy_mir_mat/toy_gene_DEdata/toy_mir_DEdata in this
-##      package are a fixed, downsampled subset of the above (see
-##      build_toy_data() below for the exact sampling logic).
-##   5. toy_pathway is a fixed, independently-curated set of 10 Reactome
-##      pathways. They were selected as the top 10 enriched pathways in
-##      Edge_Score1D output of the full BLCA run with smallest padj values.
-##
-## Steps 1-3 are not re-executable from this script: the raw per-sample GDC
-## count files and the intermediate processed_data/DE/{gene,miRNA}/*.csv
-## files are not part of this package. This file exists to document the
-## chain of custody for Bioconductor review, and to make Step 4 (the only
-## step with a direct, fixed input -> output mapping onto this package's
-## bundled data) exactly reproducible.
-##
-## ---- Step 4: subsample the deposited BLCA data (executable) -------------
-## Input: the processed BLCA DE/expression tables, available from either of:
-##   - https://github.com/laixn/miREA_paper, under
-##     data/raw_data/cancer_data/{DEG,DEmiR,paired}/BLCA_*.csv (~106MB
-##     total for BLCA; this repository only carries the BLCA subset used by
-##     this package, not the full multi-cancer-type collection below).
-##   - the manuscript's Zenodo deposit (10.5281/zenodo.18803209,
-##     https://zenodo.org/records/18803209, archive "miREA-code-data.zip",
-##     10.4GB), which additionally covers every cancer type analyzed in the
-##     manuscript, not just BLCA. Use this if full, immutable-DOI provenance
-##     matters more than download size.
-## Either way, pass the path to the extracted/cloned `data/raw_data/cancer_data`
-## subdirectory as `cancer_data_dir` below.
-##
-## Filtering: We keep all samples and differential expression analysis results.
-## Genes/miRNAs are restricted by the following criteria:
+## toy_pathway.rda/background_MGI.rda/background_GGI_Reactome.rda are NOT
+## regenerated by build_toy_data() (unchanged; background_MGI/GGI are
+## shipped in full, undownsampled form).
+
+## ---- Step 1: download BLCA raw counts (executable) -----------------------
+## Downloads TCGA-BLCA gene (STAR - Counts) and miRNA (miRNA Expression
+## Quantification) raw read counts for Primary Tumor and Solid Tissue Normal
+## samples via TCGAbiolinks, and writes wide count matrices (genes/miRNAs as
+## rows, samples as columns) plus a sample-type table to `outdir`.
+download_blca_counts <- function(outdir) {
+    dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+
+    ## ---- gene counts ----
+    query_gene <- TCGAbiolinks::GDCquery(
+        project = "TCGA-BLCA",
+        data.category = "Transcriptome Profiling",
+        data.type = "Gene Expression Quantification",
+        workflow.type = "STAR - Counts"
+    )
+    sample_info <- TCGAbiolinks::getResults(query_gene, cols = c("cases", "sample_type"))
+    TCGAbiolinks::GDCdownload(query = query_gene, files.per.chunk = 50)
+    gene_prep <- TCGAbiolinks::GDCprepare(query = query_gene)
+
+    gene_counts <- as.data.frame(SummarizedExperiment::assay(gene_prep, "unstranded"))
+    gene_counts <- gene_counts[!grepl("PAR_Y$", rownames(gene_counts)), ]
+    gene_names <- as.data.frame(SummarizedExperiment::rowRanges(gene_prep))$gene_name
+    ## multiple Ensembl IDs can map to the same gene symbol; average them
+    gene_counts <- stats::aggregate(gene_counts, by = list(gene = gene_names), FUN = mean)
+    rownames(gene_counts) <- gene_counts$gene
+    gene_counts$gene <- NULL
+
+    keep <- sample_info$sample_type %in% c("Primary Tumor", "Solid Tissue Normal")
+    sample_info <- sample_info[keep, ]
+    colnames(gene_counts) <- substr(colnames(gene_counts), 1, 16)
+    gene_counts <- gene_counts[, colnames(gene_counts) %in% substr(sample_info$cases, 1, 16), drop = FALSE]
+
+    utils::write.csv(gene_counts, file.path(outdir, "gene_counts.csv"))
+    utils::write.csv(sample_info, file.path(outdir, "gene_samples.csv"), row.names = FALSE)
+
+    ## ---- miRNA counts ----
+    query_mir <- TCGAbiolinks::GDCquery(
+        project = "TCGA-BLCA",
+        experimental.strategy = "miRNA-Seq",
+        data.category = "Transcriptome Profiling",
+        data.type = "miRNA Expression Quantification"
+    )
+    mir_sample_info <- TCGAbiolinks::getResults(query_mir, cols = c("cases", "sample_type"))
+    TCGAbiolinks::GDCdownload(query = query_mir, files.per.chunk = 50)
+    mir_prep <- TCGAbiolinks::GDCprepare(query = query_mir)
+
+    rownames(mir_prep) <- mir_prep$miRNA_ID
+    count_cols <- grep("^read_count_", colnames(mir_prep), value = TRUE)
+    mir_counts <- mir_prep[, count_cols]
+    colnames(mir_counts) <- substr(gsub("^read_count_", "", count_cols), 1, 16)
+
+    ## harmonize miRNA names to miRBase v22, matching background_MGI's convention
+    mir_version <- miRBaseConverter::checkMiRNAVersion(rownames(mir_counts), verbose = FALSE)
+    if (!identical(mir_version, "v22")) {
+        accession <- miRBaseConverter::miRNA_NameToAccession(rownames(mir_counts), version = mir_version)
+        accession <- accession[!is.na(accession$Accession), ]
+        v22_names <- miRBaseConverter::miRNA_AccessionToName(accession$Accession, targetVersion = "v22")
+        rownames(mir_counts) <- v22_names$TargetName[match(rownames(mir_counts), accession$miRNAName_Input)]
+        mir_counts <- mir_counts[!is.na(rownames(mir_counts)), ]
+    }
+
+    mir_keep <- mir_sample_info$sample_type %in% c("Primary Tumor", "Solid Tissue Normal")
+    mir_sample_info <- mir_sample_info[mir_keep, ]
+    mir_counts <- mir_counts[, colnames(mir_counts) %in% substr(mir_sample_info$cases, 1, 16), drop = FALSE]
+
+    utils::write.csv(mir_counts, file.path(outdir, "mir_counts.csv"))
+    utils::write.csv(mir_sample_info, file.path(outdir, "mir_samples.csv"), row.names = FALSE)
+}
+
+## ---- Step 2: differential expression + paired matrices (executable) ------
+## Reads the raw counts written by download_blca_counts(outdir), runs
+## DESeq2 (tumor vs normal) separately for genes and miRNAs, and writes
+## DEG/DEmiR/paired tables in the same directory layout build_toy_data()
+## (below) reads via its `cancer_data_dir` argument.
+run_blca_deseq2 <- function(outdir, cancer_data_dir) {
+    for (d in c("DEG", "DEmiR", "paired")) {
+        dir.create(file.path(cancer_data_dir, d), recursive = TRUE, showWarnings = FALSE)
+    }
+
+    run_de <- function(counts_file, samples_file, id_col) {
+        counts <- utils::read.csv(file.path(outdir, counts_file), row.names = 1, check.names = FALSE)
+        samples <- utils::read.csv(file.path(outdir, samples_file))
+        samples$col <- substr(samples$cases, 1, 16)
+        samples <- samples[!duplicated(samples$col), ]
+        rownames(samples) <- samples$col
+
+        col_data <- data.frame(type = factor(samples[colnames(counts), "sample_type"]))
+        rownames(col_data) <- colnames(counts)
+        dds <- DESeq2::DESeqDataSetFromMatrix(
+            countData = round(as.matrix(counts)), colData = col_data, design = ~type
+        )
+        dds <- DESeq2::DESeq(dds)
+        res <- as.data.frame(DESeq2::results(dds))
+        res <- res[!is.na(res$padj), ]
+        de <- data.frame(
+            id = rownames(res), log2FoldChange = res$log2FoldChange,
+            stat = res$stat, padj = res$padj
+        )
+        colnames(de)[1] <- id_col
+
+        tumor_cols <- rownames(col_data)[col_data$type == "Primary Tumor"]
+        list(de = de, tumor_counts = counts[, tumor_cols, drop = FALSE])
+    }
+
+    gene_result <- run_de("gene_counts.csv", "gene_samples.csv", "gene")
+    mir_result <- run_de("mir_counts.csv", "mir_samples.csv", "miRNA")
+
+    utils::write.csv(gene_result$de, file.path(cancer_data_dir, "DEG", "BLCA_DEG.csv"), row.names = FALSE)
+    utils::write.csv(mir_result$de, file.path(cancer_data_dir, "DEmiR", "BLCA_DEmiR.csv"), row.names = FALSE)
+
+    ## paired tumor samples: present in both the gene and miRNA count matrices
+    paired_samples <- intersect(colnames(gene_result$tumor_counts), colnames(mir_result$tumor_counts))
+    utils::write.csv(gene_result$tumor_counts[, paired_samples, drop = FALSE], file.path(cancer_data_dir, "paired", "BLCA_gene_TP.csv"))
+    utils::write.csv(mir_result$tumor_counts[, paired_samples, drop = FALSE], file.path(cancer_data_dir, "paired", "BLCA_mir_TP.csv"))
+}
+
+## ---- Step 3: subsample to toy_pathway's genes/miRNAs (executable) --------
+## Filtering: all samples and DE results are kept as-is. Genes/miRNAs are
+## restricted by the following criteria:
 ##   - genes: must belong to one of toy_pathway's 10 Reactome pathways
 ##     (unique(toy_pathway$gene)).
 ##   - miRNAs: must target one of those genes via background_MGI, AND be
 ##     DE-testable in BLCA_DEmiR.csv.
-## Resulting sizes: 1,145 pathway genes (1,142 with a DESeq2 result), 790 miRNAs,
-## 403 tumor samples for both toy_gene_mat (1,145 x 403) and toy_mir_mat (790 x 403).
-##
-## toy_pathway.rda/background_MGI.rda/background_GGI_Reactome.rda are NOT
-## regenerated here (unchanged; toy_pathway is an independently-curated,
-## fixed set of 10 Reactome pathways, and background_MGI/GGI are shipped in
-## full, undownsampled form). This function only (re)builds the four
-## TCGA-derived toy_* objects.
+## Resulting sizes in the bundled data: 1,145 pathway genes (1,142 with a
+## DESeq2 result), 790 miRNAs, 403 tumor samples for both toy_gene_mat
+## (1,145 x 403) and toy_mir_mat (790 x 403).
 build_toy_data <- function(cancer_data_dir, pkg_dir = ".") {
     gene_DEdata <- data.table::fread(
         file.path(cancer_data_dir, "DEG", "BLCA_DEG.csv"),
@@ -128,7 +211,9 @@ build_toy_data <- function(cancer_data_dir, pkg_dir = ".") {
 }
 
 ## ---- Save (not run automatically) ---------------------------------------
-## toy_data <- build_toy_data(cancer_data_dir = "/path/to/miREA-code-data/data/raw_data/cancer_data")
+## download_blca_counts(outdir = "blca_raw")
+## run_blca_deseq2(outdir = "blca_raw", cancer_data_dir = "blca_processed")
+## toy_data <- build_toy_data(cancer_data_dir = "blca_processed")
 ## list2env(toy_data, envir = environment())
 ## usethis::use_data(toy_gene_DEdata, overwrite = TRUE, compress = "xz")
 ## usethis::use_data(toy_mir_DEdata, overwrite = TRUE, compress = "xz")

@@ -102,14 +102,14 @@ head(res)
 `Edge_Score2D()` can also be run through the `miREA()` wrapper, which is
 useful when you want its result alongside other methods' results in a
 single `miREAResult` object (see `vignette("miREA")`, Step 2, for the
-multi-method case). For a single target, `background` can be a plain
-character vector instead of a named list.
+multi-method case). Unlike the direct call above, `background` is
+optional here: if omitted, `miREA()` auto-derives one for the `Edge`
+target from `input_data$background_MGI`.
 
 ```{r run-through-miREA}
 result <- miREA(
     methods = "Edge_Score2D",
     input_data = input_data,
-    background = background,
     iter = 10,
     ncores = 1,
     pvalueCutoff = 1,

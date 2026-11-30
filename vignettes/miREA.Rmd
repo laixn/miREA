@@ -203,20 +203,20 @@ identical(input_data_bioc$data$Edge_ORA, input_data$data$Edge_ORA)
 # Step 2: Run enrichment analysis
 
 `miREA()` takes a `background` argument that supplies the gene, miRNA, or
-MGI universe each requested method is tested against. `background` has no 
-bundled default, and `background = NULL` raises an error.
+MGI universe each requested method is tested against. `background` is a
+named list holding one entry per analysis target: `TG` holds the gene
+background used by `TG_ORA` and `TG_Score`, `MiR` holds the miRNA
+background used by `MiR_ORA` and `MiR_Score`, and `Edge` holds the miRNA to
+gene interaction background used by the `Edge_` methods.
 
-`background` is a named list holding one entry per analysis target. `TG`
-holds the gene background used by `TG_ORA` and `TG_Score`. `MiR` holds the
-miRNA background used by `MiR_ORA` and `MiR_Score`. `Edge` holds the miRNA
-to gene interaction background used by the `Edge_` methods.
-
-Each entry can be built directly from `input_data`, the object returned by
-`getAllInputData()` in Step 1. `input_data$pathway$TG` and
-`input_data$pathway$MiR` already hold the gene and miRNA universe restricted
-to the supplied pathway set.
-`input_data$background_MGI` records whichever `background_MGI` was
-actually used in Step 1.
+`background` is optional. For any target left unset, `miREA()` auto-derives
+a convenience default from `input_data`: `TG`/`MiR` from the gene/miRNA
+universe of the supplied pathway set (`input_data$pathway$TG`/`$MiR`), and
+`Edge` from whichever `background_MGI` was actually used in Step 1
+(`input_data$background_MGI`). A `message()` is emitted whenever this
+happens, since the derived universe is only a convenience default that can
+materially change ORA results -- supply `background` explicitly for a
+curated, publication-grade universe.
 
 The permutation based methods (`Edge_Score2D`, `Edge_Topology`, and
 `Edge_Network`) accept a `seed` argument so their results are reproducible
@@ -224,23 +224,9 @@ across runs. We set `seed = 42` below. Leaving `seed` unset draws a fresh
 random permutation each run.
 
 ```{r run-miREA}
-background <- list()
-if ("TG" %in% names(input_data$pathway)) {
-    background[["TG"]] <- unique(input_data$pathway$TG$gene)
-}
-if ("MiR" %in% names(input_data$pathway)) {
-    background[["MiR"]] <- unique(input_data$pathway$MiR$miRNA)
-}
-if ("background_MGI" %in% names(input_data)) {
-    background[["Edge"]] <- unique(paste0(
-        input_data$background_MGI$miRNA, ":", input_data$background_MGI$gene
-    ))
-}
-
 result <- miREA(
     methods = default_method_list,
     input_data = input_data,
-    background = background,
     minSize = NULL,
     maxSize = NULL,
     pvalueType = list(TG = "std", MiR = "std", Edge = "neg"),
@@ -251,6 +237,25 @@ result <- miREA(
     seed = 42
 )
 result$valid_methods
+```
+
+To supply a custom universe instead of the auto-derived default (for
+example, a published background restricted to DE-testable genes/miRNAs
+rather than only the pathway universe), build the same named list
+yourself and pass it as `background`:
+
+```{r custom-background, eval=FALSE}
+background <- list(
+    TG = unique(input_data$pathway$TG$gene),
+    MiR = unique(input_data$pathway$MiR$miRNA),
+    Edge = unique(paste0(
+        input_data$background_MGI$miRNA, ":", input_data$background_MGI$gene
+    ))
+)
+result <- miREA(
+    methods = default_method_list, input_data = input_data,
+    background = background, seed = 42
+)
 ```
 
 `miREA()` returns a `miREAResult` object, a lightweight S4 container for the

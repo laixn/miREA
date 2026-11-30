@@ -42,7 +42,7 @@
     harmonized to current HGNC gene symbols. This is a frozen snapshot
     of the 2025-04-14 Reactome FI network release
     (`FIsInGene_04142025_with_annotations.txt`, see
-    `inst/scripts/build_background_GGI.R`); [getAllInputData()]'s
+    `inst/scripts/build_background_GGI_Reactome.R`); [getAllInputData()]'s
     `GGI_source = "Reactome"` option loads this exact snapshot (there is
     no separate live-fetch path for Reactome, unlike Omnipath). This file
     is one of Reactome's own official download products, and Reactome's

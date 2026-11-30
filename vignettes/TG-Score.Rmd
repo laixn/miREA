@@ -84,16 +84,12 @@ head(res)
 `TG_Score()` can also be run through the `miREA()` wrapper, which is
 useful when you want its result alongside other methods' results in a
 single `miREAResult` object (see `vignette("miREA")`, Step 2, for the
-multi-method case). `TG_Score()` itself has no `background` argument, but
-`miREA()` still requires one for the `TG` target, since `TG_ORA()` shares
-that target and does use it. For a single target, `background` can be a
-plain character vector instead of a named list.
+multi-method case).
 
 ```{r run-through-miREA}
 result <- miREA(
     methods = "TG_Score",
     input_data = input_data,
-    background = unique(toy_pathway$gene),
     pvalueCutoff = 1
 )
 head(result$result$TG_Score)

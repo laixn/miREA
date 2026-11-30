@@ -118,19 +118,13 @@ in full here. `n_contribute_edge` reports how many edges that string holds.
 `Edge_Network()` can also be run through the `miREA()` wrapper, which is
 useful when you want its result alongside other methods' results in a
 single `miREAResult` object (see `vignette("miREA")`, Step 2, for the
-multi-method case). `Edge_Network()` itself has no `background` argument,
-it uses `input_data$MGI`/`input_data$GGI` directly instead, but `miREA()`
-still requires a `background` for the `Edge` target, since
-`Edge_ORA()`/`Edge_Score2D()`/`Edge_Topology()` share that target and do
-use it. For a single target, `background` can be a plain character
-vector instead of a named list.
+multi-method case). `Edge_Network()` uses `input_data$MGI`/`input_data$GGI`
+directly instead of a `background` argument.
 
 ```{r run-through-miREA}
-background <- unique(paste0(background_MGI$miRNA, ":", background_MGI$gene))
 result <- miREA(
     methods = "Edge_Network",
     input_data = input_data,
-    background = background,
     minSize = 2,
     maxSize = 5000,
     iter = 10,

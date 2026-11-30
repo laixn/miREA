@@ -97,18 +97,12 @@ head(res)
 `Edge_Score1D()` can also be run through the `miREA()` wrapper, which is
 useful when you want its result alongside other methods' results in a
 single `miREAResult` object (see `vignette("miREA")`, Step 2, for the
-multi-method case). `Edge_Score1D()` itself has no `background` argument,
-but `miREA()` still requires one for the `Edge` target, since
-`Edge_ORA()`/`Edge_Score2D()`/`Edge_Topology()` share that target and do
-use it. For a single target, `background` can be a plain character
-vector instead of a named list.
+multi-method case).
 
 ```{r run-through-miREA}
-background <- unique(paste0(background_MGI$miRNA, ":", background_MGI$gene))
 result <- miREA(
     methods = "Edge_Score1D",
     input_data = input_data,
-    background = background,
     pvalueCutoff = 1,
     minSize = 2,
     maxSize = 5000
