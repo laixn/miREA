@@ -325,7 +325,14 @@ Edge_Topology_single <- function(MGI, PW, PW_GGI, dict_MGI, pvalueType, iter, se
             "neg" = n_down1,
             "std" = min(n_up1, n_down1)
         )
-        if (n_extreme1 > 0.5 * iter1) {
+        # nMoreExtreme is one-sided even for "std" (see the p_empirical
+        # comment below); doubling it here before comparing against the
+        # early-stop cutoffs keeps those cutoffs calibrated the same way
+        # for "std" as for "pos"/"neg" -- without doubling, min(n_up, n_down)
+        # can never exceed iter1/2 (since n_up1 + n_down1 == iter1 without
+        # ties), making the stage-1 cutoff unreachable for "std".
+        n_extreme1_scaled <- if (pvalueType == "std") 2 * n_extreme1 else n_extreme1
+        if (n_extreme1_scaled > 0.5 * iter1) {
             s_random <- s_random1
             n_up <- n_up1
             n_down <- n_down1
@@ -347,7 +354,8 @@ Edge_Topology_single <- function(MGI, PW, PW_GGI, dict_MGI, pvalueType, iter, se
                 "neg" = n_down2,
                 "std" = min(n_up2, n_down2)
             )
-            if (n_extreme2 > 0.1 * iter2 || iter <= iter2) {
+            n_extreme2_scaled <- if (pvalueType == "std") 2 * n_extreme2 else n_extreme2
+            if (n_extreme2_scaled > 0.1 * iter2 || iter <= iter2) {
                 n_up <- n_up2
                 n_down <- n_down2
                 nMoreExtreme <- n_extreme2
@@ -412,9 +420,10 @@ Edge_Topology_single <- function(MGI, PW, PW_GGI, dict_MGI, pvalueType, iter, se
     }
 
     # nMoreExtreme is a one-sided count even when pvalueType == "std" (it is
-    # min(n_up, n_down), used as-is for the early-stop heuristic above); the
-    # empirical p-value must double it for "std" to match the two-sided
-    # normal-approximation p_value computed above (2 * pnorm(-abs(z))).
+    # min(n_up, n_down); the early-stop heuristic above doubles it before
+    # comparing against the stage cutoffs, for the same reason the empirical
+    # p-value below doubles it to match the two-sided normal-approximation
+    # p_value computed above (2 * pnorm(-abs(z))).
     p_empirical <- switch(pvalueType,
         "pos" = ,
         "neg" = (nMoreExtreme + 1) / (nPerm + 1),

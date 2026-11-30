@@ -29,13 +29,13 @@
     supported interactions), with miRNA and gene names unified via
     miRBase and HGNC gene symbols v115 (09/2025). See
     `inst/scripts/build_background_MGI.R` for the download link and
-    reproduction steps. The source article is published under
-    CC BY-NC-ND 4.0; no separate license is stated for the supplementary
-    data table, and because this object is a derivative of that table,
-    there is a genuine open question about whether redistributing it
-    under this package is covered by the article's "NoDerivatives"
-    clause -- see the "Third-party data licensing" section of the
-    package README.}
+    reproduction steps. While the source article is published under
+    CC BY-NC-ND 4.0, Supplementary Table S2 itself is deposited
+    separately on AACR's Figshare repository (dataset
+    doi:10.1158/0008-5472.22430560.v1) under CC BY 4.0, which permits
+    derivative works with attribution; this object is redistributed
+    under those CC BY 4.0 terms -- see the "Third-party data licensing"
+    section of the package README.}
   \item{background_GGI_Reactome}{Reconstructed from the Reactome
     Functional Interaction network's predefined gene-gene interactions,
     with undirected/mixed-sign edges expanded into directed pairs, then
@@ -44,9 +44,12 @@
     (`FIsInGene_04142025_with_annotations.txt`, see
     `inst/scripts/build_background_GGI.R`); [getAllInputData()]'s
     `GGI_source = "Reactome"` option loads this exact snapshot (there is
-    no separate live-fetch path for Reactome, unlike Omnipath).
-    Reactome's data is licensed CC0 (public domain dedication), so this
-    snapshot carries no usage restrictions.}
+    no separate live-fetch path for Reactome, unlike Omnipath). This file
+    is one of Reactome's own official download products, and Reactome's
+    license page (\url{https://reactome.org/license}) states that "all
+    data in the Reactome database and files derived from that data" are
+    licensed CC0 (public domain dedication) -- covering this snapshot as
+    a whole, as published by Reactome, with no usage restrictions.}
 }
 }
 \description{

@@ -19,10 +19,13 @@ involves dbGaP-controlled or otherwise access-restricted data.
   executable; the HGNC harmonization step points to the authoritative code
   in the `miREA_paper` repository rather than being reproduced here.
 - `build_toy_data.R` -- the four `toy_*` TCGA-derived datasets and
-  `toy_pathway`. Descriptive only (the underlying TCGA BLCA differential
-  expression pipeline spans several manual steps not reproducible as a
-  single script); points to the `miREA_paper` repository for the actual
-  processed intermediate files.
+  `toy_pathway`. The underlying TCGA BLCA differential expression pipeline
+  spans several manual steps not reproducible as a single script, and is
+  documented descriptively, pointing to the `miREA_paper` repository for
+  the actual processed intermediate files; the final subsampling step onto
+  this package's bundled `toy_*` objects is reproducible via
+  `build_toy_data()`, given a local copy of `miREA_paper`'s or the Zenodo
+  deposit's `data/raw_data/cancer_data` directory.
 
 Full, canonical analysis code for the associated manuscript (including the
 complete data-generation pipeline these scripts summarize) is at

@@ -82,6 +82,35 @@ test_that("Edge_Topology's p_empirical matches p_value's one-/two-sided conventi
     }
 })
 
+test_that("Edge_Topology's std early-stop is reachable (regression for the pre-fix dead stage-1 cutoff)", {
+    # Before the fix, the stage-1/stage-2 early-stop cutoffs compared the
+    # one-sided min(n_up, n_down) directly against the same cutoffs used for
+    # "pos"/"neg". Since n_up + n_down == iter1 (no ties), min(n_up, n_down)
+    # can never exceed iter1 / 2, making the stage-1 cutoff (> 0.5 * iter1)
+    # mathematically unreachable for "std" -- nPerm would always exceed
+    # iter1. The fix doubles min(n_up, n_down) before the comparison, so
+    # "std" pathways can early-stop at stage 1 just like "pos"/"neg".
+    input_data <- cached_getAllInputData(
+        methods = "Edge_Topology", pathway = toy_pathway,
+        mir_DEdata = toy_mir_DEdata, gene_DEdata = toy_gene_DEdata,
+        background_MGI = background_MGI, GGI_source = "Reactome",
+        gene_mat = toy_gene_mat, mir_mat = toy_mir_mat, scoreFun = "rank"
+    )
+    background <- unique(paste0(background_MGI$miRNA, ":", background_MGI$gene))
+
+    res <- Edge_Topology(
+        MGI = input_data$data$Edge_Topology, background = background,
+        pathway = input_data$pathway$Edge, pathway_GGI = input_data$pathway_GGI,
+        dict_MGI = input_data$dict_MGI, pvalueType = "std",
+        minSize = 2, maxSize = 5000, iter = 300, seed = 1, pvalueCutoff = 1
+    )
+
+    iter1 <- 30 # min(iter, max(10, ceiling(0.1 * iter))) for iter = 300
+    expect_true(any(res$nPerm == iter1),
+        info = "expected at least one pathway to early-stop at stage 1 under pvalueType = 'std'"
+    )
+})
+
 test_that("Edge_Network returns enrichment results for the signal pathway", {
     input_data <- cached_getAllInputData(
         methods = "Edge_Network", pathway = toy_pathway,

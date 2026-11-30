@@ -3,12 +3,15 @@
 * Added `inst/scripts/` documenting how the bundled `background_GGI_Reactome`,
   `background_MGI`, and `toy_*` data objects were obtained and prepared, per
   Bioconductor's data-provenance requirement. `background_GGI_Reactome` is
-  the 2025-04-14 Reactome Functional Interaction network release (CC0);
-  `background_MGI` is built from Supplementary Table S2 of Hua et al.
-  (2023, Cancer Res, doi:10.1158/0008-5472.CAN-20-0371). Documented, and
-  disclosed in README.md, a genuine open question about whether bundling
-  `background_MGI` as a derivative of that CC BY-NC-ND 4.0-licensed table
-  is covered by its "NoDerivatives" clause.
+  the 2025-04-14 Reactome Functional Interaction network release -- one of
+  Reactome's own official download products, so it is covered by Reactome's
+  license page statement that "all data in the Reactome database and files
+  derived from that data" are CC0; `background_MGI` is built from
+  Supplementary Table S2 of Hua et al. (2023, Cancer Res,
+  doi:10.1158/0008-5472.CAN-20-0371); while the article itself is
+  CC BY-NC-ND 4.0, Supplementary Table S2 is deposited separately on AACR's
+  Figshare repository (doi:10.1158/0008-5472.22430560.v1) under CC BY 4.0,
+  under which `background_MGI` is redistributed with attribution.
 * Fixed `Edge_Topology()`'s `p_empirical` for `pvalueType = "std"`: the
   empirical permutation count (`nMoreExtreme`) was one-sided
   (`min(n_up, n_down)`) while the analytic `p_value` was correctly doubled
@@ -16,12 +19,28 @@
   inconsistent scales. `p_empirical` is now
   `min(1, 2 * (nMoreExtreme + 1) / (nPerm + 1))` for `"std"`, matching
   `p_value`'s two-sided convention. `"pos"`/`"neg"` results are unchanged.
+  The same one-sided/two-sided mismatch affected the internal adaptive
+  early-stopping cutoffs: since `min(n_up, n_down)` can never exceed half
+  the permutations run so far, comparing it unscaled against the same
+  cutoffs used for `"pos"`/`"neg"` made the stage-1 early stop unreachable,
+  and the stage-2 cutoff stricter than intended, for `"std"`. Both cutoffs
+  now compare `2 * min(n_up, n_down)` (matching `p_empirical`'s doubling),
+  so `"std"` pathways benefit from the same early-stopping behavior as
+  `"pos"`/`"neg"`. This only affects how many permutations are run for a
+  pathway (`nPerm`), not the correctness of any previously reported
+  `p_value`/`p_empirical`.
 * Clarified that `pvalueType` does not apply to `Edge_Score2D`/
   `Edge_Network`: both use an inherently unsigned/non-negative test
   statistic with only one biologically meaningful direction (equivalent to
   `"pos"`), not a bug but previously undocumented and silently ignored by
   `miREA()`'s dispatch. `miREA()` now emits an informational `message()`
   when a non-applicable `pvalueType$Edge` is supplied for these methods.
+* Consolidated the toy-data provenance script into `inst/scripts/`: the
+  previously separate, privately-pathed `data-raw/generate_toy_data.R` is
+  removed, and its subsampling logic is now `build_toy_data()` in
+  `inst/scripts/build_toy_data.R`, parameterized on a `cancer_data_dir`
+  obtainable from either the public `miREA_paper` GitHub repository or the
+  manuscript's Zenodo deposit, instead of a local, non-reproducible path.
 * `miREA()` now auto-derives a convenience default `background` per target
   from `input_data` when not supplied (`TG`/`MiR` from the gene/miRNA
   universe of the requested pathways, `Edge` from the bundled
